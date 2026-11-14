@@ -1,11 +1,12 @@
 <?php
 /**
- * Modulo TPV Redsys para PrestaShop 1.7 / 8.x / 9.x (probado para 9.1.x, PHP 8.1-8.4) - v1.5.3
+ * Modulo TPV Redsys para PrestaShop 1.7 / 8.x / 9.x (PHP 7.1-8.4)
  */
 if (!defined('_PS_VERSION_')) { exit; }
 
 use PrestaShop\PrestaShop\Core\Payment\PaymentOption;
 
+require_once dirname(__FILE__) . '/classes/RedsystpvUpdater.php';
 require_once __DIR__ . '/classes/RedsysAPI.php';
 
 class RedsysTpv extends PaymentModule
@@ -14,8 +15,8 @@ class RedsysTpv extends PaymentModule
     {
         $this->name = 'redsystpv';
         $this->tab = 'payments_gateways';
-        $this->version = '1.5.4';
-        $this->author = 'Tu Nombre';
+        $this->version = '1.6.0';
+        $this->author = 'josra';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.0.0', 'max' => '9.99.99'];
         $this->bootstrap = true;
@@ -37,7 +38,8 @@ class RedsysTpv extends PaymentModule
             && $this->installTab()
             && $this->createPendingOrderState()
             && $this->createLinkProduct()
-            && $this->installConfig();
+            && $this->installConfig()
+            && $this->getUpdater()->registerHooks();
         if (!is_dir($this->logoDir())) { @mkdir($this->logoDir(), 0755, true); }
         if (Hook::getIdByName('displayAdminOrderSide')) { $ok = $ok && $this->registerHook('displayAdminOrderSide'); }
         if (Hook::getIdByName('displayAdminOrder')) { $ok = $ok && $this->registerHook('displayAdminOrder'); }
@@ -46,6 +48,11 @@ class RedsysTpv extends PaymentModule
 
     public function uninstall()
     {
+        $this->getUpdater()->notifyUninstall();
+        Configuration::deleteByName('REDSYSTPV_UPD_TS');
+        Configuration::deleteByName('REDSYSTPV_UPD_INFO');
+        Configuration::deleteByName('REDSYSTPV_UPD_SU');
+        Configuration::deleteByName('REDSYSTPV_UPD_LT');
         if (Configuration::get('REDSYS_TPV_DROP_ON_UNINSTALL')) {
             $this->dropAll();
         }
@@ -1447,9 +1454,34 @@ class RedsysTpv extends PaymentModule
 
     public function getContent()
     {
+        $updater = $this->getUpdater();
+        $output = $updater->processRequest();
         require_once __DIR__ . '/classes/RedsysTpvAdmin.php';
         $admin = new RedsysTpvAdmin($this);
-        return $admin->run();
+        $forms = $admin->run();
+        $info = $updater->getInfo();
+        $panel = $updater->renderPanel();
+
+        return !empty($info['update_available'])
+            ? $output . $panel . $forms
+            : $output . $forms . $panel;
+    }
+
+    public function getUpdater()
+    {
+        return new RedsystpvUpdater($this);
+    }
+
+    /** Aviso al servidor de actualizaciones cada 6 horas (solo en el back-office) */
+    public function hookActionAdminControllerSetMedia($params)
+    {
+        $this->getUpdater()->maybePing();
+    }
+
+    /** PS 8.1+: la versión nueva aparece en Gestor de módulos > Actualizaciones */
+    public function hookActionListModules($params)
+    {
+        return $this->getUpdater()->getNativeModuleList();
     }
 
     public function orderAdminLink($idOrder)
