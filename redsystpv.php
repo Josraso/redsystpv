@@ -14,7 +14,7 @@ class RedsysTpv extends PaymentModule
     {
         $this->name = 'redsystpv';
         $this->tab = 'payments_gateways';
-        $this->version = '1.5.3';
+        $this->version = '1.5.4';
         $this->author = 'Tu Nombre';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.0.0', 'max' => '9.99.99'];
@@ -122,6 +122,9 @@ class RedsysTpv extends PaymentModule
         foreach ($sql as $q) {
             if (!Db::getInstance()->execute(str_replace('@DB@', _DB_PREFIX_, $q))) { return false; }
         }
+
+        // Contador de solicitudes alto (seguro extra contra numeros repetidos en Redsys)
+        $this->raiseRequestCounter();
 
         // ---- Migracion automatica de instalaciones anteriores ----
         if ($this->tableExists('redsystpv_accounts')) {
@@ -315,8 +318,12 @@ class RedsysTpv extends PaymentModule
 
     /**
      * Registra un intento de pago y devuelve el Ds_Order (12 digitos, unico por intento).
-     * Formato: "9" + id_request (11 digitos). Asi cada reintento tiene un numero distinto
-     * (Redsys rechaza numeros de pedido repetidos) y no choca con los ids de pedido antiguos.
+     *
+     * Formato (desde 1.5.4): año (2) + segundos transcurridos del año (8) + 2 digitos del intento.
+     * No depende solo del contador de la tabla, que vuelve a empezar al reinstalar el modulo o al
+     * vaciar la tabla, y que es el mismo en todas las tiendas: con dos tiendas en el mismo terminal
+     * (sevimotor y mtr) los numeros "9" + id_request se repetian y Redsys contestaba SIS0051
+     * «Numero de pedido repetido». No coincide con los antiguos ("9000…") ni con los de enlaces ("8…").
      */
     public function createRequest(Cart $cart, array $acc, $amount, $idOrder, $secureKey)
     {
@@ -334,9 +341,47 @@ class RedsysTpv extends PaymentModule
             'date_upd'    => $now,
         ]);
         $id = (int) Db::getInstance()->Insert_ID();
-        $dsOrder = '9' . str_pad((string) $id, 11, '0', STR_PAD_LEFT);
+        $dsOrder = $this->newDsOrder($id);
         Db::getInstance()->update('redsystpv_requests', ['ds_order' => pSQL($dsOrder)], 'id_request = ' . $id);
         return $dsOrder;
+    }
+
+    /**
+     * Numero de operacion nuevo: año + segundos del año + 2 digitos del intento, sin repetir
+     * ninguno ya usado en esta tienda (solicitudes y cobros guardados).
+     */
+    public function newDsOrder($idRequest)
+    {
+        $now = time();
+        $year = (int) date('Y', $now);
+        $secs = $now - mktime(0, 0, 0, 1, 1, $year);
+        $db = Db::getInstance();
+        $dsOrder = '';
+        for ($i = 0; $i < 300; $i++) {
+            $dsOrder = sprintf('%02d%08d%02d', $year % 100, $secs + (int) floor($i / 100), ((int) $idRequest + $i) % 100);
+            $used = (int) $db->getValue('SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'redsystpv_requests` WHERE ds_order = "' . pSQL($dsOrder) . '"')
+                + (int) $db->getValue('SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'redsystpv_transactions` WHERE ds_order = "' . pSQL($dsOrder) . '"');
+            if (!$used) {
+                break;
+            }
+        }
+
+        return $dsOrder;
+    }
+
+    /**
+     * Sube el contador de solicitudes a un numero alto si va por debajo (nunca lo baja).
+     * Desde 1.5.4 el numero de operacion ya no depende del contador; esto es un seguro extra.
+     */
+    public function raiseRequestCounter($min = 500000)
+    {
+        $db = Db::getInstance();
+        $current = (int) $db->getValue('SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "' . pSQL(_DB_PREFIX_ . 'redsystpv_requests') . '"');
+        if ($current && $current >= (int) $min) {
+            return true;
+        }
+
+        return (bool) $db->execute('ALTER TABLE `' . _DB_PREFIX_ . 'redsystpv_requests` AUTO_INCREMENT = ' . (int) $min);
     }
 
     public function getRequestByDsOrder($dsOrder)
