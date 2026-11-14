@@ -1,0 +1,11 @@
+Hello {customer_name},
+
+{shop_name} has sent you a link to pay securely:
+
+Concept: {concept}
+Amount: {amount}
+Valid until: {expire}
+
+Pay now: {url}
+
+{shop_name}

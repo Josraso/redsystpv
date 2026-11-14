@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{shop_name}</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 0"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px">
+<tr><td style="padding:28px 32px 8px 32px">
+<p style="margin:0 0 4px 0;font-size:13px;color:#6b7280">{shop_name}</p>
+<h1 style="margin:0 0 16px 0;font-size:20px">Tienes un pago pendiente</h1>
+<p style="margin:0 0 8px 0;font-size:15px">Hola {customer_name},</p>
+<p style="margin:0 0 20px 0;font-size:15px">{shop_name} te envía un enlace para pagar de forma segura:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;margin-bottom:24px">
+<tr><td style="padding:10px 0;font-size:14px;color:#6b7280">Concepto</td><td align="right" style="padding:10px 0;font-size:14px">{concept}</td></tr>
+<tr><td style="padding:10px 0;font-size:14px;color:#6b7280;border-top:1px solid #f3f4f6">Importe</td><td align="right" style="padding:10px 0;font-size:18px;font-weight:bold;border-top:1px solid #f3f4f6">{amount}</td></tr>
+<tr><td style="padding:10px 0;font-size:14px;color:#6b7280;border-top:1px solid #f3f4f6">Válido hasta</td><td align="right" style="padding:10px 0;font-size:14px;border-top:1px solid #f3f4f6">{expire}</td></tr>
+</table>
+<p style="margin:0 0 24px 0;text-align:center"><a href="{url}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:12px 32px;border-radius:6px">Pagar ahora</a></p>
+<p style="margin:0 0 6px 0;font-size:12px;color:#6b7280">El pago se realiza en la pasarela segura de tu banco (Redsys). Si el botón no funciona, copia este enlace en tu navegador:</p>
+<p style="margin:0 0 24px 0;font-size:12px;word-break:break-all"><a href="{url}" style="color:#1d4ed8">{url}</a></p>
+</td></tr></table></td></tr></table>
+</body></html>

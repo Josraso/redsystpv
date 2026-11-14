@@ -1,0 +1,11 @@
+Hola {customer_name},
+
+{shop_name} te envía un enlace para pagar de forma segura:
+
+Concepto: {concept}
+Importe: {amount}
+Válido hasta: {expire}
+
+Pagar ahora: {url}
+
+{shop_name}

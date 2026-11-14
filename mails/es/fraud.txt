@@ -1,0 +1,4 @@
+ALERTA de seguridad - TPV Redsys
+Tienda: {shop_name}
+Detalle: {detail}
+Fecha: {date}
