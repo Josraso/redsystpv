@@ -60,15 +60,36 @@ class RedsysTpvValidationModuleFrontController extends ModuleFrontController
                 $idOrder = $existingOrderId;
                 $total = (float) $existing->total_paid_tax_incl;
             } else {
-                $module->validateOrder(
-                    (int) $cart->id,
-                    (int) Configuration::get('REDSYS_TPV_OS_PENDING'),
-                    $total,
-                    $module->displayName,
-                    $module->l('Esperando confirmacion de pago del TPV.'),
-                    [], (int) $currency->id, false, $customer->secure_key
-                );
-                $idOrder = (int) $module->currentOrder;
+                // Doble clic en «Pagar»: solo una peticion crea el pedido pendiente, la otra lo reutiliza
+                $module->lockCart((int) $cart->id);
+                try {
+                    $idOrder = (int) Order::getIdByCartId((int) $cart->id);
+                    if (!$idOrder) {
+                        try {
+                            $module->validateOrder(
+                                (int) $cart->id,
+                                (int) Configuration::get('REDSYS_TPV_OS_PENDING'),
+                                $total,
+                                $module->displayName,
+                                $module->l('Esperando confirmacion de pago del TPV.'),
+                                [], (int) $currency->id, false, $customer->secure_key
+                            );
+                            $idOrder = (int) $module->currentOrder;
+                        } catch (Exception $e) {
+                            $idOrder = (int) Order::getIdByCartId((int) $cart->id);
+                            if (!$idOrder) {
+                                throw $e;
+                            }
+                        }
+                    }
+                } finally {
+                    $module->unlockCart((int) $cart->id);
+                }
+                $existing = new Order($idOrder);
+                if ($existing->module !== $module->name || (int) $existing->current_state !== (int) Configuration::get('REDSYS_TPV_OS_PENDING')) {
+                    Tools::redirect($this->confirmationUrl($cart, $customer, $idOrder));
+                }
+                $total = (float) $existing->total_paid_tax_incl;
             }
             $order = new Order($idOrder);
             $description = 'Pedido ' . $order->reference;

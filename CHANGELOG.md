@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 — 2026-11-15
+- Cobro duplicado: si un mismo carrito se paga dos veces (dos pestañas o un reintento con el primer pago ya cobrado), ahora llega un aviso claro de «COBRO DUPLICADO» con el pedido y el cobro que hay que devolver. Antes no avisaba o avisaba como «no se pudo crear el pedido».
+- Si los dos cobros llegan a la vez, solo uno crea el pedido (en PrestaShop 9.2.0 y anteriores podían salir dos pedidos del mismo carrito).
+- Doble clic en «Pagar» cuando el pedido se crea antes del pago: se reutiliza el pedido en vez de dar error o crear dos.
+
 ## 1.6.0 — 2026-11-15
 - Nuevo: actualizaciones automáticas. En Configurar sale el panel «Actualizaciones» para comprobar y actualizar desde la propia tienda, y en PrestaShop 8.1 o superior la versión nueva aparece en Gestor de módulos > Actualizaciones.
 - Autor del módulo corregido.

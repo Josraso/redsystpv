@@ -15,7 +15,7 @@ class RedsysTpv extends PaymentModule
     {
         $this->name = 'redsystpv';
         $this->tab = 'payments_gateways';
-        $this->version = '1.6.0';
+        $this->version = '1.6.1';
         $this->author = 'josra';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.0.0', 'max' => '9.99.99'];
@@ -354,6 +354,46 @@ class RedsysTpv extends PaymentModule
     }
 
     /**
+     * Aviso de cobro duplicado: el carrito ya tenia pedido de otro cobro autorizado.
+     */
+    private function duplicateChargeAlert(array $req, array $data, $idOrder)
+    {
+        $auth = isset($data['Ds_AuthCode']) ? trim((string) $data['Ds_AuthCode']) : '';
+        $msg = 'COBRO DUPLICADO: el carrito ' . (int) $req['id_cart'] . ' ya tenia el pedido ' . (int) $idOrder
+            . ' de otro pago, y Redsys ha cobrado otra vez ' . number_format(((int) $data['Ds_Amount']) / 100, 2, ',', '.') . ' EUR'
+            . ' (Ds_Order ' . $req['ds_order'] . ($auth ? ', autorizacion ' . $auth : '') . '). No se ha creado otro pedido: revisa y devuelve este cobro desde el panel de Redsys.';
+        $this->adminAlert($msg);
+    }
+
+    /**
+     * Bloqueo por carrito (GET_LOCK de MySQL/MariaDB) para que dos peticiones a la vez no creen dos
+     * pedidos del mismo carrito. Funciona en todas las versiones de PrestaShop; en 9.2.1 PrestaShop
+     * ademas bloquea por su cuenta (con otro nombre, no se pisan). Espera como mucho $wait segundos.
+     */
+    public function lockCart($idCart, $wait = 15)
+    {
+        try {
+            return (int) Db::getInstance()->getValue('SELECT GET_LOCK("' . pSQL($this->cartLockName($idCart)) . '", ' . (int) $wait . ')') === 1;
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+
+    public function unlockCart($idCart)
+    {
+        try {
+            Db::getInstance()->getValue('SELECT RELEASE_LOCK("' . pSQL($this->cartLockName($idCart)) . '")');
+        } catch (Exception $e) {
+            // nada
+        }
+    }
+
+    private function cartLockName($idCart)
+    {
+        return 'redsystpv_' . substr(md5(_DB_NAME_ . _DB_PREFIX_), 0, 12) . '_' . (int) $idCart;
+    }
+
+    /**
      * Numero de operacion nuevo: año + segundos del año + 2 digitos del intento, sin repetir
      * ninguno ya usado en esta tienda (solicitudes y cobros guardados).
      */
@@ -577,9 +617,25 @@ class RedsysTpv extends PaymentModule
     private function createPaidOrderFromCart(array $req, array $data)
     {
         $idCart = (int) $req['id_cart'];
-        // Por si otra via ya lo creo
+        // Dos cobros autorizados del mismo carrito a la vez (dos pestañas, reintento): solo uno crea el pedido.
+        // (La notificacion y la vuelta del cliente de un mismo cobro ya se separan antes, en processRequestResponse.)
+        $this->lockCart($idCart);
+        try {
+            return $this->createPaidOrderFromCartLocked($req, $data);
+        } finally {
+            $this->unlockCart($idCart);
+        }
+    }
+
+    private function createPaidOrderFromCartLocked(array $req, array $data)
+    {
+        $idCart = (int) $req['id_cart'];
+        // Otro cobro de este mismo carrito ya creo el pedido: este es un cobro de mas
         $existing = (int) Order::getIdByCartId($idCart);
-        if ($existing) { return $existing; }
+        if ($existing) {
+            $this->duplicateChargeAlert($req, $data, $existing);
+            return $existing;
+        }
 
         $cart = new Cart($idCart);
         if (!Validate::isLoadedObject($cart)) {
@@ -620,6 +676,12 @@ class RedsysTpv extends PaymentModule
             }
             return $idOrder;
         } catch (Exception $e) {
+            // Otro cobro del mismo carrito lo ha creado mientras tanto: este es un cobro de mas
+            $existing = (int) Order::getIdByCartId($idCart);
+            if ($existing) {
+                $this->duplicateChargeAlert($req, $data, $existing);
+                return $existing;
+            }
             PrestaShopLogger::addLog('Redsys: cobro OK pero error creando pedido del carrito ' . $idCart . ' - ' . $e->getMessage(), 3, null, 'Cart', $idCart);
             $this->adminAlert('Pago COBRADO pero no se pudo crear el pedido del carrito ' . $idCart . ' (Ds_Order ' . $req['ds_order'] . ', autorizacion ' . $auth . '): ' . $e->getMessage());
             return 0;
