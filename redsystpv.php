@@ -15,7 +15,7 @@ class RedsysTpv extends PaymentModule
     {
         $this->name = 'redsystpv';
         $this->tab = 'payments_gateways';
-        $this->version = '1.6.1';
+        $this->version = '1.6.2';
         $this->author = 'josra';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.0.0', 'max' => '9.99.99'];
@@ -354,6 +354,18 @@ class RedsysTpv extends PaymentModule
     }
 
     /**
+     * Apunte informativo en Parametros avanzados > Registros: solo si en Configurar > Mantenimiento
+     * esta activado «Registrar toda la informacion». Los fallos y avisos (nivel 2 o mas) se apuntan siempre.
+     */
+    public function log($message, $severity = 1, $objectType = null, $objectId = null)
+    {
+        if ((int) $severity < 2 && !Configuration::get('REDSYS_TPV_LOG_ALL')) {
+            return;
+        }
+        PrestaShopLogger::addLog($message, (int) $severity, null, $objectType, $objectId);
+    }
+
+    /**
      * Aviso de cobro duplicado: el carrito ya tenia pedido de otro cobro autorizado.
      */
     private function duplicateChargeAlert(array $req, array $data, $idOrder)
@@ -563,7 +575,7 @@ class RedsysTpv extends PaymentModule
                 if (Validate::isLoadedObject($order)) { $order->setCurrentState((int) Configuration::get('PS_OS_ERROR')); }
             }
             // Modo "pedido solo si se paga": no se crea nada, el carrito sigue disponible para reintentar
-            PrestaShopLogger::addLog('Redsys: pago no autorizado (' . $resp . ') solicitud ' . $req['ds_order'], 1, null, 'Cart', (int) $req['id_cart']);
+            PrestaShopLogger::addLog('Redsys: pago no autorizado (' . $resp . ') solicitud ' . $req['ds_order'], 2, null, 'Cart', (int) $req['id_cart']);
             $result['final'] = true;
             $result['message'] = $amountOk ? 'Pago denegado (' . $resp . ')' : 'Importe no coincide';
             return $result;
@@ -587,7 +599,7 @@ class RedsysTpv extends PaymentModule
         }
 
         $this->saveTransaction($idOrder, $acc['id_account'], $req['ds_order'], $data, $resp);
-        PrestaShopLogger::addLog('Redsys: pago confirmado, solicitud ' . $req['ds_order'] . ' pedido ' . $idOrder, 1, null, 'Cart', (int) $req['id_cart']);
+        $this->log('Redsys: pago confirmado, solicitud ' . $req['ds_order'] . ' pedido ' . $idOrder, 1, null, 'Cart', (int) $req['id_cart']);
         $result['success'] = true; $result['final'] = true; $result['id_order'] = $idOrder; $result['message'] = 'Pago aceptado';
         return $result;
     }
@@ -1070,7 +1082,7 @@ class RedsysTpv extends PaymentModule
             return ['success' => false, 'message' => $errorMsg];
         }
 
-        PrestaShopLogger::addLog('Redsys devolucion ' . $amount . ' pedido ' . $order->id . ' (' . $origin . ') auth ' . $authCode, 1, null, 'Order', (int) $order->id);
+        $this->log('Redsys devolucion ' . $amount . ' pedido ' . $order->id . ' (' . $origin . ') auth ' . $authCode, 1, null, 'Order', (int) $order->id);
 
         // Devolucion total -> estado "Reembolsado" (si no lo esta ya)
         $refundState = (int) Configuration::get('PS_OS_REFUND');
@@ -1257,6 +1269,7 @@ class RedsysTpv extends PaymentModule
             'REDSYS_TPV_MAX_AMOUNT' => 0,
             'REDSYS_TPV_TEST_IPS' => '',
             'REDSYS_TPV_DROP_ON_UNINSTALL' => 0,
+            'REDSYS_TPV_LOG_ALL' => 0,
             'REDSYS_TPV_OS_PAID' => 0,
         ];
     }

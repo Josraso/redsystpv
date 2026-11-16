@@ -138,6 +138,7 @@ class RedsysTpvAdmin
             'orders_saved' => 'Opciones guardadas.',
             'reset_done' => 'Reseteo realizado.',
             'uninstall_saved' => 'Opción de desinstalación guardada.',
+            'logs_saved' => 'Opción de registros guardada.',
         ];
         $c = (string) Tools::getValue('rs_conf');
         if (isset($msgs[$c])) { $this->confirmations[] = $msgs[$c]; }
@@ -177,6 +178,9 @@ class RedsysTpvAdmin
         elseif (Tools::isSubmit('submitRsUninstall')) {
             Configuration::updateValue('REDSYS_TPV_DROP_ON_UNINSTALL', (int) Tools::getValue('REDSYS_TPV_DROP_ON_UNINSTALL'));
             $this->redirect('maintenance', 'uninstall_saved');
+        } elseif (Tools::isSubmit('submitRsLogs')) {
+            Configuration::updateValue('REDSYS_TPV_LOG_ALL', (int) (bool) Tools::getValue('REDSYS_TPV_LOG_ALL'));
+            $this->redirect('maintenance', 'logs_saved');
         } elseif (Tools::isSubmit('submitRsTestConn')) { $this->testConnection(); }
     }
 
@@ -807,6 +811,16 @@ class RedsysTpvAdmin
         $html .= $this->renderForm($resetForm, [
             'rs_reset_tx' => 0, 'rs_reset_links' => 0, 'rs_reset_accounts' => 0, 'rs_reset_config' => 0, 'rs_reset_confirm' => '',
         ], 'submitRsReset');
+
+        $logsForm = ['form' => [
+            'legend' => ['title' => 'Registros de PrestaShop', 'icon' => 'icon-list-alt'],
+            'input' => [
+                ['type' => 'switch', 'label' => 'Registrar toda la información', 'name' => 'REDSYS_TPV_LOG_ALL', 'is_bool' => true, 'values' => $this->onOff('logall'),
+                    'desc' => 'Desactivado: en Parámetros avanzados > Registros solo se apuntan los fallos y avisos (pagos denegados, firmas no válidas, cobros duplicados, devoluciones fallidas…). Activado: también cada petición enviada a Redsys, cada pago confirmado y cada devolución hecha, útil para buscar un problema.'],
+            ],
+            'submit' => ['title' => 'Guardar', 'name' => 'submitRsLogs'],
+        ]];
+        $html .= $this->renderForm($logsForm, ['REDSYS_TPV_LOG_ALL' => (int) Configuration::get('REDSYS_TPV_LOG_ALL')], 'submitRsLogs');
 
         $uninstallForm = ['form' => [
             'legend' => ['title' => 'Al desinstalar', 'icon' => 'icon-trash'],

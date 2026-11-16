@@ -71,7 +71,7 @@ class RedsysTpvLinkModuleFrontController extends ModuleFrontController
 
         $mp = RedsysAPI::createMerchantParameters($params);
         $sig = RedsysAPI::createMerchantSignature($acc['kc'], $mp);
-        PrestaShopLogger::addLog('Redsys enlace peticion: ' . json_encode($params), 1, null, 'RedsysTpv', (int) $link['id_link']);
+        $this->module->log('Redsys enlace peticion: ' . json_encode($params), 1, 'RedsysTpv', (int) $link['id_link']);
         $url = $acc['environment'] ? 'https://sis.redsys.es/sis/realizarPago' : 'https://sis-t.redsys.es:25443/sis/realizarPago';
 
         $this->context->smarty->assign([

@@ -125,7 +125,7 @@ class RedsysTpvValidationModuleFrontController extends ModuleFrontController
         $sig = RedsysAPI::createMerchantSignature($acc['kc'], $mp);
 
         // Log de la peticion (JSON legible) para diagnosticar errores SIS
-        PrestaShopLogger::addLog('Redsys TPV peticion ' . $dsOrder . ': ' . json_encode($params), 1, null, 'Cart', (int) $cart->id);
+        $module->log('Redsys TPV peticion ' . $dsOrder . ': ' . json_encode($params), 1, 'Cart', (int) $cart->id);
 
         $url = $acc['environment'] ? 'https://sis.redsys.es/sis/realizarPago' : 'https://sis-t.redsys.es:25443/sis/realizarPago';
 
